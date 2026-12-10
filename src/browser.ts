@@ -54,13 +54,13 @@ export async function launchBrowser(opts?: {
     context = await chromium.launchPersistentContext(opts.userDataDir, {
       ...launchOpts,
       viewport: null, // use real window size
-      timezoneId: "America/New_York",
+      // NO timezoneId override: a hardcoded tz that disagrees with the IP's
+      // geolocation is a classic proxy tell. Inherit the system timezone.
     });
   } else {
     browser = await chromium.launch(launchOpts);
     context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
-      timezoneId: "America/New_York",
       colorScheme: "light",
     });
   }

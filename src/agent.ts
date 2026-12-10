@@ -132,6 +132,12 @@ export async function runAgent(page: Page, task: string): Promise<AgentRunResult
     },
   ];
 
+  // Loop detector: if the model repeats the exact same failing call, the
+  // tool result gets an escalating correction. Weak models otherwise hammer
+  // a stale element index until max steps (observed with kimi-k3).
+  let lastSig = "";
+  let failStreak = 0;
+
   for (let step = 1; step <= MAX_STEPS; step++) {
     const turn = await llm.provider.chat(SYSTEM, TOOLS, messages);
     messages.push(turn.assistantMessage);
@@ -153,6 +159,23 @@ export async function runAgent(page: Page, task: string): Promise<AgentRunResult
     const result = await executeAction(page, turn.toolUse.name, turn.toolUse.input, state.elements);
     console.log(`          -> ${result.message}`);
 
+    const sig = `${turn.toolUse.name}:${JSON.stringify(turn.toolUse.input)}`;
+    if (!result.ok && sig === lastSig) {
+      failStreak++;
+    } else {
+      failStreak = 0;
+    }
+    lastSig = sig;
+
+    let prefix = result.message;
+    if (failStreak >= 2) {
+      prefix =
+        `STOP: this exact action has now failed ${failStreak + 1} times in a row. ` +
+        `The element indices below are CURRENT — re-read them and choose a DIFFERENT action ` +
+        `(different element, scroll, click_xy, or done). Do not repeat this call.\n\n` +
+        result.message;
+    }
+
     // Fresh observation inside the tool result (hybrid perception)
     const observation = await observe(page, llm.vision);
     messages.push({
@@ -161,7 +184,7 @@ export async function runAgent(page: Page, task: string): Promise<AgentRunResult
         {
           type: "tool_result",
           toolUseId: turn.toolUse.id,
-          content: [{ type: "text", text: `${result.message}\n\nNew browser state:` }, ...observation],
+          content: [{ type: "text", text: `${prefix}\n\nNew browser state:` }, ...observation],
         },
       ],
     });

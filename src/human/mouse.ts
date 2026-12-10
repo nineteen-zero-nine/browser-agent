@@ -5,7 +5,40 @@ const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
 // Track cursor position per page (Playwright doesn't expose it)
 const positions = new WeakMap<Page, { x: number; y: number }>();
-export const cursorPos = (page: Page) => positions.get(page) ?? { x: 0, y: 0 };
+
+/**
+ * Current cursor position. NEVER default to (0,0): a real user's cursor is
+ * already somewhere on screen, so a movement stream that originates in the
+ * exact top-left corner is a bot tell. Pretend it was resting somewhere
+ * plausible (center-ish, biased left where hands return to the keyboard).
+ */
+export function cursorPos(page: Page): { x: number; y: number } {
+  const known = positions.get(page);
+  if (known) return known;
+  const vp = page.viewportSize() ?? { width: 1440, height: 900 };
+  return {
+    x: Math.round(vp.width * rand(0.25, 0.6)),
+    y: Math.round(vp.height * rand(0.3, 0.6)),
+  };
+}
+
+/**
+ * A few small aimless movements, like a person scanning the page after it
+ * loads. Pages whose only mousemove events are perfectly purposeful
+ * click-to-click paths score as automation.
+ */
+export async function idleWander(page: Page, moves = 3): Promise<void> {
+  const vp = page.viewportSize() ?? { width: 1440, height: 900 };
+  for (let i = 0; i < moves; i++) {
+    const cur = cursorPos(page);
+    await humanMouseMove(
+      page,
+      Math.max(10, Math.min(vp.width - 10, cur.x + rand(-220, 220))),
+      Math.max(10, Math.min(vp.height - 10, cur.y + rand(-160, 160)))
+    );
+    await sleep(rand(150, 700)); // "reading"
+  }
+}
 
 /** Cubic bezier interpolation */
 function bezier(t: number, p0: number, p1: number, p2: number, p3: number) {
@@ -44,7 +77,7 @@ export async function humanMouseMove(page: Page, x: number, y: number): Promise<
     await page.mouse.move(px, py);
     // Variable delay: faster mid-flight, slower at the ends
     const edge = Math.min(i / steps, 1 - i / steps);
-    await sleep(rand(2, 6) + (1 - edge * 4) * rand(2, 10));
+    await sleep(rand(2, 6) + Math.max(0, 1 - edge * 4) * rand(2, 10));
   }
 
   // ~15% of the time: overshoot slightly and correct (very human)

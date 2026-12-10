@@ -1,5 +1,5 @@
 import type { Page } from "rebrowser-playwright";
-import { humanClick, humanMouseMove, humanScroll } from "./human/mouse.js";
+import { humanClick, humanMouseMove, humanScroll, idleWander } from "./human/mouse.js";
 import { humanType } from "./human/typing.js";
 import type { PageElement } from "./perception.js";
 
@@ -25,17 +25,23 @@ export async function executeAction(
   input: Record<string, unknown>,
   elements: PageElement[]
 ): Promise<ActionResult> {
+  const noEl = (index: unknown): ActionResult => ({
+    ok: false,
+    message: `No element with index ${index} (valid indices: 0..${elements.length - 1}). Pick an index from the CURRENT elements list.`,
+  });
+
   try {
     switch (name) {
       case "navigate": {
         await page.goto(String(input.url), { waitUntil: "domcontentloaded", timeout: 30_000 });
         await sleep(rand(800, 2000)); // humans look at the page after it loads
+        await idleWander(page, 2 + Math.floor(rand(0, 3))); // scanning the page
         return { ok: true, message: `Navigated to ${page.url()}` };
       }
 
       case "click": {
         const el = elements[Number(input.index)];
-        if (!el) return { ok: false, message: `No element with index ${input.index}` };
+        if (!el) return noEl(input.index);
         const p = pointIn(el);
         await humanClick(page, p.x, p.y);
         await sleep(rand(500, 1200));
@@ -51,7 +57,7 @@ export async function executeAction(
 
       case "hover": {
         const el = elements[Number(input.index)];
-        if (!el) return { ok: false, message: `No element with index ${input.index}` };
+        if (!el) return noEl(input.index);
         const p = pointIn(el);
         await humanMouseMove(page, p.x, p.y);
         await sleep(rand(400, 900));
@@ -60,7 +66,7 @@ export async function executeAction(
 
       case "type": {
         const el = elements[Number(input.index)];
-        if (!el) return { ok: false, message: `No element with index ${input.index}` };
+        if (!el) return noEl(input.index);
         const p = pointIn(el);
         await humanClick(page, p.x, p.y); // focus the field like a human
         await sleep(rand(150, 400));
