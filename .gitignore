@@ -1,0 +1,13 @@
+node_modules/
+dist/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Chrome persistent profile (cookies, history, sessions)
+.profile/
+
+.DS_Store
+*.log
