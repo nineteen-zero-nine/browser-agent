@@ -16,7 +16,9 @@ You act by calling exactly one tool per turn. Rules:
 - Prefer clicking elements by index; use click_xy only when no element fits (canvas, sliders).
 - After navigation or major page changes, look at the new state before continuing.
 - If a cookie/consent dialog appears, dismiss it first.
-- If you get stuck (CAPTCHA you can't solve, login wall), call done with an explanation.
+- If you encounter a CAPTCHA or anti-bot challenge (reCAPTCHA, hCaptcha, Cloudflare Turnstile, or an interstitial), call the solve_captcha tool first.
+- If solve_captcha fails, fall back to solving the image grid visually with click_xy using the screenshot.
+- If you get stuck on a login wall or the challenge cannot be solved, call done with an explanation.
 - Work step by step. Don't give up early; try scrolling, waiting, or alternate elements.
 - When the task is complete, call done with the result/answer.
 
@@ -81,6 +83,13 @@ const TOOLS: ToolDef[] = [
     name: "wait",
     description: "Wait for the page to load or change (max 10000ms)",
     inputSchema: { type: "object", properties: { ms: { type: "number" } }, required: ["ms"] },
+  },
+  {
+    name: "solve_captcha",
+    description:
+      "Detect and solve a CAPTCHA or anti-bot challenge (reCAPTCHA, hCaptcha, Cloudflare Turnstile, or an interstitial). " +
+      "Token-based challenges require CAPTCHA_SOLVER and CAPTCHA_API_KEY env vars. Interstitials are waited out.",
+    inputSchema: { type: "object", properties: {}, required: [] },
   },
   {
     name: "done",

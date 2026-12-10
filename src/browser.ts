@@ -67,6 +67,14 @@ export async function launchBrowser(opts?: {
 
   await context.addInitScript(STEALTH_INIT_SCRIPT);
 
+  // Bundlers (esbuild/tsx) may inject a `__name` helper for function-name
+  // preservation. Functions passed to page.evaluate are serialized into the
+  // page, so that helper must exist in the page context. This is a no-op if
+  // the helper is not referenced.
+  await context.addInitScript(
+    "(() => { if (typeof globalThis.__name === 'undefined') globalThis.__name = (target) => target; })();"
+  );
+
   const page = context.pages()[0] ?? (await context.newPage());
   return { browser: browser as Browser, context, page };
 }

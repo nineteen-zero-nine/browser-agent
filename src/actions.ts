@@ -1,4 +1,5 @@
 import type { Page } from "rebrowser-playwright";
+import { createCaptchaSolver, detectChallenge, injectToken } from "./captcha.js";
 import { humanClick, humanMouseMove, humanScroll, idleWander } from "./human/mouse.js";
 import { humanType } from "./human/typing.js";
 import type { PageElement } from "./perception.js";
@@ -94,6 +95,47 @@ export async function executeAction(
       case "wait": {
         await sleep(Math.min(Number(input.ms ?? 1000), 10_000));
         return { ok: true, message: "Waited" };
+      }
+
+      case "solve_captcha": {
+        let challenge = await detectChallenge(page);
+        if (!challenge) {
+          await sleep(1200); // challenge may still be rendering
+          challenge = await detectChallenge(page);
+        }
+        if (!challenge) {
+          return { ok: false, message: "No recognized captcha or challenge detected on the page." };
+        }
+
+        if (challenge.type === "interstitial") {
+          // Real Chrome should clear Cloudflare/DataDome JS challenges automatically.
+          for (let i = 0; i < 30; i++) {
+            await sleep(1000);
+            const still = await detectChallenge(page);
+            if (!still || still.type !== "interstitial") {
+              return { ok: true, message: "Interstitial challenge cleared." };
+            }
+          }
+          return { ok: false, message: "Interstitial challenge did not clear automatically." };
+        }
+
+        try {
+          const solver = createCaptchaSolver();
+          const token = await solver.solve(challenge, page.url());
+          await injectToken(page, challenge.type, token);
+          return {
+            ok: true,
+            message: `Solved ${challenge.type} challenge (sitekey ${challenge.sitekey ?? "n/a"}) and injected token.`,
+          };
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : String(err);
+          return {
+            ok: false,
+            message:
+              `Token solver failed for ${challenge.type}: ${reason}. ` +
+              `Fallback: use the screenshot and click_xy to click the correct challenge tiles, then click Verify/Submit.`,
+          };
+        }
       }
 
       default:
