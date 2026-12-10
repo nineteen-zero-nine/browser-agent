@@ -39,6 +39,13 @@ npm run flow -- example     # src/flows/example.ts
 Add your own flows in `src/flows/<name>.ts` exporting `run(page)`.
 You can mix modes: script the fragile parts (login), hand off to `runAgent()` for the rest.
 
+Built-in flows:
+- `example` — Google search with human input
+- `fingerprint` — bot.sannysoft.com report + screenshot
+- `stealth-audit` — full regression suite (sannysoft + deviceandbrowserinfo),
+  exits non-zero if anything flags you. Run after any stealth/browser change:
+  `npm run flow -- stealth-audit`
+
 ## Architecture
 
 | File | Role |
@@ -57,8 +64,10 @@ You can mix modes: script the fragile parts (login), hand off to `runAgent()` fo
 - Uses your **real Chrome** (`channel: "chrome"`), not bundled Chromium.
 - Default **headed** mode — headless is a detection signal. `HEADLESS=true` for testing only.
 - Persistent profile in `./.profile` keeps cookies/history (set `PROFILE_DIR` to change).
-- For hardened targets (Cloudflare, DataDome): look at **rebrowser-playwright**,
-  which patches Playwright's CDP `Runtime.enable` leak — the main Playwright-specific tell.
+- Built on **rebrowser-playwright** (drop-in Playwright replacement) which patches
+  the CDP `Runtime.enable` leak — the main Playwright-specific tell used by
+  Cloudflare/DataDome. The runtime fix is on by default; advanced tuning via
+  `REBROWSER_PATCHES_RUNTIME_FIX_MODE` env var (see rebrowser-patches docs).
 - Tune `LLM_PROVIDER`, `AGENT_MODEL`, `AGENT_MAX_STEPS`, `AGENT_VISION` in `.env`.
 
 Be aware: bypassing bot detection may violate sites' Terms of Service. Use for

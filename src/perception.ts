@@ -1,4 +1,4 @@
-import type { Page } from "playwright-core";
+import type { Page } from "rebrowser-playwright";
 
 export interface PageElement {
   index: number;

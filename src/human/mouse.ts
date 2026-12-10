@@ -1,4 +1,4 @@
-import type { Page } from "playwright-core";
+import type { Page } from "rebrowser-playwright";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const rand = (min: number, max: number) => min + Math.random() * (max - min);

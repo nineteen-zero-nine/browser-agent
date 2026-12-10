@@ -1,4 +1,4 @@
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import { chromium, type Browser, type BrowserContext, type Page } from "rebrowser-playwright";
 import { STEALTH_INIT_SCRIPT } from "./stealth.js";
 
 export interface BrowserSession {
@@ -17,11 +17,10 @@ export interface BrowserSession {
  *   headless mode (chromium's --headless=new) is used, which is much better
  *   than old headless, but still weaker than headed.
  * - Removes --enable-automation and sets --disable-blink-features.
- *
- * UPGRADE PATH: for maximum evasion against Cloudflare/DataDome, look at
- * rebrowser-playwright — it patches the CDP Runtime.enable leak that stock
- * Playwright emits on every new frame. That leak is the #1 way modern bot
- * detection fingerprints Playwright specifically.
+ * - Built on rebrowser-playwright: patches the CDP Runtime.enable leak that
+ *   stock Playwright emits on every new frame — the #1 Playwright-specific
+ *   tell used by Cloudflare/DataDome. Runtime fix is enabled by default;
+ *   tune via REBROWSER_PATCHES_RUNTIME_FIX_MODE (see rebrowser-patches docs).
  */
 export async function launchBrowser(opts?: {
   headless?: boolean;
@@ -50,17 +49,17 @@ export async function launchBrowser(opts?: {
   if (opts?.userDataDir) {
     // Persistent context: keeps cookies/localStorage between runs — behaves
     // like a returning human visitor rather than a fresh incognito bot.
+    // NOTE: no `locale` override — Playwright rewrites navigator.languages on
+    // the main thread only, which mismatches Web Workers (bot-detection tell).
     context = await chromium.launchPersistentContext(opts.userDataDir, {
       ...launchOpts,
       viewport: null, // use real window size
-      locale: "en-US",
       timezoneId: "America/New_York",
     });
   } else {
     browser = await chromium.launch(launchOpts);
     context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
-      locale: "en-US",
       timezoneId: "America/New_York",
       colorScheme: "light",
     });

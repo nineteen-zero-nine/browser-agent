@@ -1,4 +1,4 @@
-import type { Page } from "playwright-core";
+import type { Page } from "rebrowser-playwright";
 import { executeAction } from "./actions.js";
 import { createLLM } from "./llm/index.js";
 import type { AgentMessage, ContentBlock, ImageBlock, TextBlock, ToolDef } from "./llm/types.js";

@@ -1,4 +1,4 @@
-import type { Page } from "playwright-core";
+import type { Page } from "rebrowser-playwright";
 import { humanClick, humanMouseMove, humanScroll } from "./human/mouse.js";
 import { humanType } from "./human/typing.js";
 import type { PageElement } from "./perception.js";
